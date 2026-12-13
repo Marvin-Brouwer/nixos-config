@@ -28,6 +28,11 @@ plus a diff before it switches. In order:
    comments ends here.
 5. Shows `nvd diff` against the running system, then runs
    `sudo nixos-rebuild switch`, which re-evaluates but builds nothing new.
+6. Clears the sysupdate notice, when there is one, and starts a fresh check in
+   the background: a pulled `flake.lock` bump is usually the update it
+   announced, and a system that was [behind its config](sysupdate.md#behind-the-config)
+   is not any more. Step 4 does the same, since a notice is out of date when
+   the system already running is the one the checkout builds.
 
 Uncommitted changes are built as they are, since trying a change before
 committing it is the point. There's no question before the switch: you asked
@@ -54,9 +59,6 @@ by now, and that's exactly where plain `git pull` fails with
    they've diverged it stops and leaves the merge or rebase to you.
 5. Stops when the commit checked out is the one it started on. Otherwise it
    lists the new commits and runs `rig config build`, which only switches when
-   the system actually differs.
-6. When `flake.lock` changed, clears the sysupdate notice and starts a fresh
-   check in the background, since the update it announced has probably just
-   arrived.
+   the system actually differs, and refreshes the sysupdate notice.
 
 `main` and `origin` are `BRANCH` and `REMOTE` in `programs/config/update/default.nix`.

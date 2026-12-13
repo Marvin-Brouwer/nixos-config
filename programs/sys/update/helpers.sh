@@ -47,3 +47,18 @@ input_revs() { # old-lock  new-lock
         })
   '
 }
+
+# The derivation of the system a checkout builds against a lock file. An eval
+# only: nothing is built or downloaded, and the lock file is not written.
+system_drv() { # repo  lock
+  nix eval --raw \
+    "$1#nixosConfigurations.$HOST_NAME.config.system.build.toplevel.drvPath" \
+    --reference-lock-file "$2" \
+    --no-write-lock-file
+}
+
+# The store path that derivation builds to, known without building it. The
+# same path as /run/current-system means the same system.
+system_out() { # drv
+  nix-store -q --outputs "$1"
+}

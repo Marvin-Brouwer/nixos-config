@@ -7,7 +7,7 @@
 # See docs/config.md.
 # -----------------------------------------------------------------
 
-{ pkgs, lib, hostName, prefix }:
+{ pkgs, lib, hostName, prefix, sysupdateStateDir }:
 
 let
   script = import ../../../lib/shell-script.nix { inherit pkgs lib; };
@@ -25,5 +25,7 @@ script.application {
   vars = {
     HOST_NAME = hostName;
     PREFIX = prefix;
+    # Switching can answer sysupdate's notice, so the build refreshes it.
+    SYSUPDATE_STATE_DIR = sysupdateStateDir;
   };
 }

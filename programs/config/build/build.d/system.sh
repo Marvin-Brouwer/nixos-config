@@ -12,10 +12,12 @@ build_system() {
 }
 
 # The same store path is the same system: nothing to diff and nothing to
-# switch, which is the usual outcome of a change to docs or comments.
+# switch, which is the usual outcome of a change to docs or comments. A notice
+# saying otherwise is out of date, so it is checked again.
 stop_if_already_running() {
   if [ "$(readlink -f "$TMP/result")" = "$(readlink -f /run/current-system)" ]; then
     info "That is the system already running, nothing to switch."
+    refresh_update_notice
     exit 0
   fi
 }

@@ -6,11 +6,14 @@
 # An update builds this checkout against a newer lock, then commits and pushes
 # the lock. From a checkout behind its upstream that activates a system without
 # the commits it lacks, the push is rejected, and pulling afterwards leaves the
-# running system behind the config with every input current. So stop first.
+# running system behind the config with every input current. So it offers to
+# pull first, and stops when you say no.
 #
-# A failed fetch (offline) is a warning: what is checked out still builds.
+# A fast-forward only: a checkout that has diverged is a merge or rebase to
+# do by hand. A failed fetch (offline) is a warning: what is checked out still
+# builds.
 require_current_checkout() {
-  local upstream behind
+  local upstream behind answer
   upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null) \
     || return 0
 
@@ -22,7 +25,22 @@ require_current_checkout() {
 
   behind=$(git rev-list --count "HEAD..$upstream")
   [ "$behind" -eq 0 ] && return 0
-  die "this checkout is $behind commit(s) behind $upstream. Pull it first (\`$PREFIX config update\` on main), then run \`$PREFIX sys update\` again."
+
+  git merge-base --is-ancestor HEAD "$upstream" \
+    || die "this checkout and $upstream have diverged. Rebase or merge by hand, then run \`$PREFIX sys update\` again."
+
+  echo
+  git --no-pager log --oneline --no-decorate "HEAD..$upstream"
+  echo
+  read -r -p "  This checkout is $behind commit(s) behind $upstream. Pull them first? [y/N] " answer
+  echo
+  case "$answer" in
+    y|Y) ;;
+    *)   info "Nothing changed. An update from here would build without them."; exit 0 ;;
+  esac
+
+  git merge -q --ff-only "$upstream" || die "the fast-forward failed, see the output above"
+  info "Pulled. The update below includes them."
 }
 
 # Every input is current, so there is nothing to bump. What is left to tell is

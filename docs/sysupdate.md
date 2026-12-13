@@ -37,8 +37,8 @@ rig sys update --audit    scan the running system for known vulnerabilities
 
 The main flow, in order:
 
-1. fetches the branch's upstream and stops when the checkout is behind it (see
-   [Behind the config](#behind-the-config))
+1. fetches the branch's upstream and, when the checkout is behind it, offers
+   to fast-forward it first (see [Behind the config](#behind-the-config))
 2. resolves what each flake input would move to; when none moves, says whether
    the running system is the one the checkout builds, and stops
 3. asks which ones to bump -- `nixpkgs` and `nixos-wsl` are offered separately
@@ -147,8 +147,11 @@ switched.
 
 The usual way to get here is an update from a checkout behind its remote: it
 builds and activates a system without the commits it lacks, then the push is
-rejected. So `rig sys update` fetches first and stops when the checkout is
-behind, pointing at `rig config update`. An offline fetch is only a warning.
+rejected. So `rig sys update` fetches first and, when the checkout is behind,
+lists the missing commits and asks to pull them. Yes fast-forwards and goes on,
+so the update builds with them; no stops. A checkout that has diverged stops
+too, since that is a merge or rebase to do by hand. An offline fetch is only a
+warning.
 
 ## Why there is no per-package update
 

@@ -23,7 +23,8 @@ set -uo pipefail
 # shellcheck source=../../../lib/config-repo.sh
 . "$CONFIG_REPO"
 
-# Defines info, warn, die, candidate_lock and input_revs.
+# Defines info, warn, die, candidate_lock, input_revs, system_drv and
+# system_out.
 # shellcheck source=helpers.sh
 . "$HELPERS"
 
@@ -82,27 +83,58 @@ resolve_candidate() {
     || fail "could not read the lock files"
 }
 
-# --raw on drvPath instantiates the whole system without realising it: the
+# Evaluating drvPath instantiates the whole system without realising it: the
 # derivations are enough to know every package's version, and nothing is
 # downloaded or built.
 #
+# Sets SAME_SYSTEM when that system is the one already running. Its store path
+# comes straight from the derivation, so this is exact where the closure diff
+# below is a heuristic: nothing to apply means nothing to report, whatever the
+# names in the closures make of it.
+evaluate_candidate() {
+  local drv
+  drv=$(system_drv "$REPO" "$TMP/candidate.lock") \
+    || fail "could not evaluate the new system"
+  echo "$drv" > "$TMP/candidate.drv"
+
+  SAME_SYSTEM=""
+  [ "$(system_out "$drv")" = "$(readlink -f /run/current-system)" ] \
+    && SAME_SYSTEM=1
+}
+
+# Whether any input would move. When none does, the candidate is simply what
+# the checkout builds today, and a difference from the running system is a
+# rebuild that never happened (a pull, a failed run), which `config build`
+# applies and `sys update` has nothing to offer for.
+set_mode() {
+  BEHIND=""
+  [ -z "$SAME_SYSTEM" ] || return 0
+  jq -e 'all(.[]; .old == .new)' "$TMP/inputs.json" >/dev/null && BEHIND=1
+}
+
 # The candidate side is a derivation closure and the running side an output
 # closure, so this compares build-time against runtime. Names present on
 # one side only fall out in the diff; only version changes are reported.
+#
+# The same system has nothing to diff, so both lists stay empty and only
+# moved inputs, if any, can still make a notice.
 list_closures() {
-  local drv
-  drv=$(nix eval --raw \
-    "$REPO#nixosConfigurations.$HOST_NAME.config.system.build.toplevel.drvPath" \
-    --reference-lock-file "$TMP/candidate.lock" \
-    --no-write-lock-file) || fail "could not evaluate the new system"
+  : > "$TMP/new"
+  : > "$TMP/old"
+  [ -z "$SAME_SYSTEM" ] || return 0
 
-  nix-store -q --requisites "$drv" \
+  nix-store -q --requisites "$(cat "$TMP/candidate.drv")" \
     | grep '\.drv$' > "$TMP/new" || fail "empty candidate closure"
   nix-store -q --requisites /run/current-system > "$TMP/old" \
     || fail "could not read the running closure"
 }
 
+# A system behind its own checkout says so, and names the command that fixes
+# it, rather than sending you to `sys update` to be told it is up to date.
 render_notice() {
+  local mode=(--command "$PREFIX sys update")
+  [ -z "$BEHIND" ] || mode=(--behind --command "$PREFIX config build")
+
   python3 "$DIFF_PY" \
     --old "$TMP/old" \
     --new "$TMP/new" \
@@ -110,7 +142,8 @@ render_notice() {
     --inputs "$TMP/inputs.json" \
     --state-dir "$STATE_DIR" \
     --reboot-hint "$REBOOT_HINT" \
-    --command "$PREFIX sys update" || fail "could not render the notice"
+    "${mode[@]}" \
+    || fail "could not render the notice"
 }
 
 main() {
@@ -129,6 +162,8 @@ main() {
   touch "$STAMP"
 
   resolve_candidate
+  evaluate_candidate
+  set_mode
   list_closures
   render_notice
 

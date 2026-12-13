@@ -37,19 +37,22 @@ rig sys update --audit    scan the running system for known vulnerabilities
 
 The main flow, in order:
 
-1. resolves what each flake input would move to
-2. asks which ones to bump -- `nixpkgs` and `nixos-wsl` are offered separately
-3. writes `flake.lock` and builds the new system, without touching the running one
-4. shows `nvd diff /run/current-system <new>`, exact old to new versions
-5. asks: apply now, stage for next start, or discard
-6. commits the `flake.lock` bump and pushes it
+1. fetches the branch's upstream and, when the checkout is behind it, offers
+   to fast-forward it first (see [Behind the config](#behind-the-config))
+2. resolves what each flake input would move to; when none moves, says whether
+   the running system is the one the checkout builds, and stops
+3. asks which ones to bump -- `nixpkgs` and `nixos-wsl` are offered separately
+4. writes `flake.lock` and builds the new system, without touching the running one
+5. shows `nvd diff /run/current-system <new>`, exact old to new versions
+6. asks: apply now, stage for next start, or discard
+7. commits the `flake.lock` bump and pushes it
 
 Apply is `nixos-rebuild switch`. Stage is `nixos-rebuild boot`, which takes
 effect after `wsl --shutdown` from Windows; until then the notice says so
 rather than nagging about updates you have already dealt with. Discard puts
 `flake.lock` back exactly where it was.
 
-Committing is the point of step 6: it is what keeps the machine reproducible,
+Committing is the point of step 7: it is what keeps the machine reproducible,
 and pushing is what carries the same bump to another machine. Both only happen
 after a successful apply or stage; a discard or a failed build commits and
 pushes nothing.
@@ -105,6 +108,8 @@ What it actually does:
   the lock.
 - instantiates the new system and reads its *derivation* closure. A `.drv` is
   enough to know a package's version, so nothing is downloaded or built.
+- stops there when that system's store path is the running one: nothing to
+  apply, so nothing to report.
 - compares that against the running system's closure and renders the notice.
 
 A failed run (no network, usually) keeps the previous answer and retries in an
@@ -121,6 +126,32 @@ owned by somebody else, which is exactly what a root-run check would hit.
 > a package added, one dropped, a compiler that is only ever a build
 > dependency -- has nothing to compare against and is left out. The full
 > picture is the `nvd diff` that `rig sys update` shows you.
+
+## Behind the config
+
+With every input already current, a system that still differs from what
+`~/nixos-config` builds is not an update to fetch. It is a rebuild that never
+happened: a `git pull` without `rig config build`, or a run that switched and
+then failed to push. The notice says so instead:
+
+```txt
+The running system is behind its config!
+ + 1 other package in the system closure
+
+ run `rig config build` to build and switch to it
+```
+
+`rig sys update` says the same when you run it, rather than only that the
+inputs are current, and `rig config build` refreshes the notice once it has
+switched.
+
+The usual way to get here is an update from a checkout behind its remote: it
+builds and activates a system without the commits it lacks, then the push is
+rejected. So `rig sys update` fetches first and, when the checkout is behind,
+lists the missing commits and asks to pull them. Yes fast-forwards and goes on,
+so the update builds with them; no stops. A checkout that has diverged stops
+too, since that is a merge or rebase to do by hand. An offline fetch is only a
+warning.
 
 ## Why there is no per-package update
 

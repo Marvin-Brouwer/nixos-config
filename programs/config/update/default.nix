@@ -7,7 +7,7 @@
 # update.d/, sourced in order. See docs/config.md.
 # -----------------------------------------------------------------
 
-{ pkgs, lib, prefix, build, sysupdateStateDir }:
+{ pkgs, lib, prefix, build }:
 
 let
   script = import ../../../lib/shell-script.nix { inherit pkgs lib; };
@@ -27,6 +27,5 @@ script.application {
     REMOTE = "origin";
     BRANCH = "main";
     BUILD = "${build}/bin/config-build";
-    SYSUPDATE_STATE_DIR = sysupdateStateDir;
   };
 }

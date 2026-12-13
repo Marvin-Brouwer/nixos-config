@@ -196,8 +196,13 @@ def highlight(text: str, color: bool) -> str:
     return COMMAND.sub(lambda match: f"\033[1;36m{match.group(0)}\033[0m", text)
 
 
-def render(rows: list[dict], watch: list[str], inputs: dict, command: str, color: bool) -> str:
-    """The notice itself. Watched packages first, stalest first, then a count."""
+def render(rows: list[dict], watch: list[str], inputs: dict, command: str, behind: bool,
+           color: bool) -> str:
+    """The notice itself. Watched packages first, stalest first, then a count.
+
+    Behind is the running system lagging its own checkout, with every input
+    already current: a rebuild that never happened, not an update to fetch.
+    """
     watched = [row for row in rows if row["name"] in watch]
     watched.sort(key=lambda row: (-row["pending_days"], row["name"]))
     listed = watched[:MAX_LISTED]
@@ -205,7 +210,9 @@ def render(rows: list[dict], watch: list[str], inputs: dict, command: str, color
     def paint(text: str, code: str) -> str:
         return f"\033[{code}m{text}\033[0m" if color else text
 
-    lines = [paint("You have pending system updates!", "1;33")]
+    header = ("The running system is behind its config!" if behind
+              else "You have pending system updates!")
+    lines = [paint(header, "1;33")]
 
     if listed:
         name_width = max(len(row["name"]) for row in listed)
@@ -232,7 +239,8 @@ def render(rows: list[dict], watch: list[str], inputs: dict, command: str, color
             continue
         lines.append(f" + {name} module: {revs['old'][:7]} -> {revs['new'][:7]}")
 
-    lines += ["", highlight(f" run `{command}` to update", color), ""]
+    action = "build and switch to it" if behind else "update"
+    lines += ["", highlight(f" run `{command}` to {action}", color), ""]
     return "\n".join(lines)
 
 
@@ -274,6 +282,8 @@ def main() -> int:
     parser.add_argument("--current-system", default="/run/current-system")
     parser.add_argument("--reboot-hint", default="Reboot")
     parser.add_argument("--command", default="rig sys update", help="what the notice tells you to run")
+    parser.add_argument("--behind", action="store_true",
+                        help="the running system lags the checkout, no input moved")
     parser.add_argument("--now", help="ISO timestamp, for testing")
     args = parser.parse_args()
 
@@ -326,14 +336,16 @@ def main() -> int:
         }, handle, indent=2)
         handle.write("\n")
 
-    if not rows and not moved:
+    # Behind always gets a notice: the system differs even when no version
+    # does (a package added or removed, a changed setting).
+    if not rows and not moved and not args.behind:
         clear_status(state_dir)
         return 0
 
     write_status(
         state_dir,
-        render(rows, watch, moved, args.command, color=False),
-        render(rows, watch, moved, args.command, color=True),
+        render(rows, watch, moved, args.command, args.behind, color=False),
+        render(rows, watch, moved, args.command, args.behind, color=True),
     )
     return 0
 

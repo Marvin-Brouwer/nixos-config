@@ -9,7 +9,7 @@
 
 set -uo pipefail
 
-: "${HOST_NAME:?}" "${PREFIX:?}"
+: "${HOST_NAME:?}" "${PREFIX:?}" "${SYSUPDATE_STATE_DIR:?}"
 
 # Defines highlight.
 # shellcheck source=../../../lib/highlight.sh
@@ -38,6 +38,8 @@ USAGE
 . "$PARTS/target.sh"
 # shellcheck source=build.d/system.sh
 . "$PARTS/system.sh"
+# shellcheck source=build.d/notice.sh
+. "$PARTS/notice.sh"
 
 parse_args() {
   case "${1:-}" in
@@ -62,6 +64,7 @@ main() {
   stop_if_already_running
   show_diff
   switch_system
+  refresh_update_notice
 }
 
 main "$@"

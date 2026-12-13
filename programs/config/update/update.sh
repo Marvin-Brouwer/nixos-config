@@ -9,7 +9,7 @@
 
 set -uo pipefail
 
-: "${PREFIX:?}" "${REMOTE:?}" "${BRANCH:?}" "${BUILD:?}" "${SYSUPDATE_STATE_DIR:?}"
+: "${PREFIX:?}" "${REMOTE:?}" "${BRANCH:?}" "${BUILD:?}"
 
 # Defines highlight.
 # shellcheck source=../../../lib/highlight.sh
@@ -39,8 +39,6 @@ USAGE
 . "$PARTS/checkout.sh"
 # shellcheck source=update.d/fetch.sh
 . "$PARTS/fetch.sh"
-# shellcheck source=update.d/notice.sh
-. "$PARTS/notice.sh"
 
 parse_args() {
   case "${1:-}" in
@@ -61,8 +59,8 @@ main() {
   stop_if_unchanged
   list_new_commits
 
-  "$BUILD" || exit
-  refresh_update_notice
+  # The build refreshes sysupdate's notice when it switches.
+  "$BUILD"
 }
 
 main "$@"

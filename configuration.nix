@@ -154,8 +154,9 @@ let
     # Docker is installed by virtualisation.docker below, for the same reason.
     watch = systemTools ++ [ pkgs.git config.virtualisation.docker.package ];
   };
-  # Both read sysupdate's state directory: the clean-up notice stays quiet while
-  # an update is pending, and doctor checks the update timer still runs.
+  # Read by compact, doctor and config build: the clean-up notice stays quiet
+  # while an update is pending, doctor checks the update timer still runs, and
+  # config build refreshes the notice after it switches.
   sysupdateStateDir = sysupdate.stateDir;
   compact = import ./programs/sys/compact {
     inherit pkgs lib isWsl sysupdateStateDir;
@@ -167,11 +168,11 @@ let
     inherit compact;
   };
   configBuild = import ./programs/config/build {
-    inherit pkgs lib hostName;
+    inherit pkgs lib hostName sysupdateStateDir;
     prefix = devPrefix;
   };
   configUpdate = import ./programs/config/update {
-    inherit pkgs lib sysupdateStateDir;
+    inherit pkgs lib;
     prefix = devPrefix;
     build = configBuild;
   };

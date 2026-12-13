@@ -22,7 +22,8 @@ set -uo pipefail
 # shellcheck source=../../../lib/config-repo.sh
 . "$CONFIG_REPO"
 
-# Defines info, warn, die, candidate_lock and input_revs.
+# Defines info, warn, die, candidate_lock, input_revs, system_drv and
+# system_out.
 # shellcheck source=helpers.sh
 . "$HELPERS"
 
@@ -39,6 +40,8 @@ USAGE
 }
 
 # The steps, inlined here by lib/shell-script.nix when the command is built.
+# shellcheck source=sysupdate.d/checkout.sh
+. "$PARTS/checkout.sh"
 # shellcheck source=sysupdate.d/select.sh
 . "$PARTS/select.sh"
 # shellcheck source=sysupdate.d/build.sh
@@ -86,6 +89,8 @@ main() {
   [ -z "${1:-}" ] || run_option "$1"
   enter_repo
   printf '\n\033[1;34m== sysupdate (%s)\033[0m\n\n' "$HOST_NAME"
+
+  require_current_checkout
 
   find_moved_inputs
   list_moved_inputs

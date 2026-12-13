@@ -16,10 +16,7 @@ find_moved_inputs() {
       "$TMP/candidate.json"
   )
 
-  if [ "${#MOVED[@]}" -eq 0 ]; then
-    info "Every input is already at its newest revision."
-    exit 0
-  fi
+  [ "${#MOVED[@]}" -gt 0 ] || explain_nothing_to_update
 }
 
 # Numbered rather than one letter per input: the inputs are whatever

@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     # Import the WSL module from the nixos-wsl flake (makes the `wsl` attribute set available).
-    nixos-wsl.url   = "github:nix-community/nixos-wsl/release-26.05";
+    nixos-wsl.url   = "github:nix-community/nixos-wsl/release-26.11";
   };
 
   # There is deliberately no devShells output. Per-project tooling comes from
